@@ -1,56 +1,81 @@
-const CACHE_NAME = "onlinepark-calculator-v1";
+
+const CACHE_NAME = "onlinepark-calculator-v2-20261203";
+
+const HOME = new URL("./index.html", self.registration.scope).href;
 
 const FILES = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(FILES))
+      .then(cache => cache.addAll(
+        FILES.map(file => new Request(file, {
+          cache: "reload"
+        }))
+      ))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
+    caches.keys()
+      .then(keys => Promise.all(
         keys.filter(key =>
           key.startsWith("onlinepark-calculator-") &&
           key !== CACHE_NAME
         ).map(key => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
+  const request = event.request;
 
-  if (new URL(event.request.url).origin !== self.location.origin) return;
+  if (request.method !== "GET") return;
+
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request).then(response => {
-      if (response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache =>
-          cache.put(event.request, copy)
-        );
-      }
-      return response;
-    }).catch(async () => {
-      const cached = await caches.match(event.request);
-      if (cached) return cached;
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
 
-      if (event.request.mode === "navigate") {
-        const page = await caches.match("./index.html");
-        if (page) return page;
-      }
+      try {
+        const response = await fetch(request, {
+          cache: "no-store"
+        });
 
-      return new Response("Offline", { status: 503 });
-    })
+        if (response.ok) {
+          await cache.put(request, response.clone());
+
+          if (request.mode === "navigate") {
+            await cache.put(HOME, response.clone());
+          }
+        }
+
+        return response;
+
+      } catch (error) {
+        const cached = await cache.match(request);
+
+        if (cached) return cached;
+
+        if (request.mode === "navigate") {
+          const home = await cache.match(HOME);
+          if (home) return home;
+        }
+
+        return new Response("Offline", {
+          status: 503
+        });
+      }
+    })()
   );
 });
