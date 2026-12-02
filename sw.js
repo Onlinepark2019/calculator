@@ -1,7 +1,9 @@
+const CACHE_NAME = "onlinepark-calculator-v2-final-01";
 
-const CACHE_NAME = "onlinepark-calculator-v2-20261203";
-
-const HOME = new URL("./index.html", self.registration.scope).href;
+const HOME = new URL(
+  "./index.html",
+  self.registration.scope
+).href;
 
 const FILES = [
   "./",
@@ -14,11 +16,15 @@ const FILES = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(
-        FILES.map(file => new Request(file, {
-          cache: "reload"
-        }))
-      ))
+      .then(cache =>
+        cache.addAll(
+          FILES.map(file =>
+            new Request(file, {
+              cache: "reload"
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -26,12 +32,16 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key =>
-          key.startsWith("onlinepark-calculator-") &&
-          key !== CACHE_NAME
-        ).map(key => caches.delete(key))
-      ))
+      .then(keys =>
+        Promise.all(
+          keys
+            .filter(key =>
+              key.startsWith("onlinepark-calculator-") &&
+              key !== CACHE_NAME
+            )
+            .map(key => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -41,7 +51,10 @@ self.addEventListener("fetch", event => {
 
   if (request.method !== "GET") return;
 
-  if (new URL(request.url).origin !== self.location.origin) return;
+  if (
+    new URL(request.url).origin !==
+    self.location.origin
+  ) return;
 
   event.respondWith(
     (async () => {
@@ -53,10 +66,16 @@ self.addEventListener("fetch", event => {
         });
 
         if (response.ok) {
-          await cache.put(request, response.clone());
+          await cache.put(
+            request,
+            response.clone()
+          );
 
           if (request.mode === "navigate") {
-            await cache.put(HOME, response.clone());
+            await cache.put(
+              HOME,
+              response.clone()
+            );
           }
         }
 
@@ -69,6 +88,7 @@ self.addEventListener("fetch", event => {
 
         if (request.mode === "navigate") {
           const home = await cache.match(HOME);
+
           if (home) return home;
         }
 
