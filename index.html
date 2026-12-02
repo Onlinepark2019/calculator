@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f97316">
+<title>Online Park Calculator</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f4f5f7;--card:#fff;--text:#172033;--line:#ddd}
+body.dark{color-scheme:dark;--bg:#10141c;--card:#1d2430;--text:#f5f5f5;--line:#414957}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+main{max-width:750px;margin:auto;padding:14px}
+header{background:linear-gradient(135deg,#ff9b35,#f36b08);color:white;padding:25px 12px;text-align:center;border-radius:18px}
+h1{font-size:28px;margin:0 0 8px}
+h2{font-size:20px;margin:0 0 15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;margin:15px 0}
+label{display:block;font-size:14px;margin:12px 0 6px}
+input{width:100%;padding:13px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:18px}
+button{border:0;background:#f97316;color:white;padding:13px;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer}
+.toolbar{display:flex;gap:8px;margin-top:12px}
+.toolbar button{flex:1}
+.line{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.result{background:var(--bg);padding:15px;border-radius:12px;margin-top:12px}
+.amount{font-size:27px;font-weight:bold;margin-top:8px;color:#f97316}
+.green{color:#16a34a}
+.red{color:#ef4444}
+small{display:block;line-height:1.6;opacity:.8}
+.reset{width:100%;margin-top:15px;background:#64748b}
+footer{text-align:center;padding:20px;color:#f97316}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ONLINE PARK</h1>
+SMART PROFIT CALCULATOR
+</header>
+
+<div class="toolbar">
+<button onclick="toggleSettings()">⚙ খরচ সেটিংস</button>
+<button onclick="toggleTheme()">◐ Dark / Light</button>
+</div>
+
+<section class="card" id="settings" hidden>
+<h2>খরচ পরিবর্তন করুন</h2>
+<div id="fields"></div>
+<button style="width:100%;margin-top:15px" onclick="saveSettings()">সেটিংস সেভ করুন</button>
+<small>সেটিংস এই ব্রাউজারে সংরক্ষিত থাকবে।</small>
+</section>
+
+<section class="card">
+<h2>ব্যবসার দৈনিক হিসাব</h2>
+<div class="line">মাসিক খরচ ও কিস্তি <b id="monthlyView"></b></div>
+<div class="line">দৈনিক খরচ <b id="dailyView"></b></div>
+<div class="line">দৈনিক বিক্রির টার্গেট <b id="qtyView"></b></div>
+<div class="line">মাসিক বিক্রির টার্গেট <b id="targetView"></b></div>
+</section>
+
+<div id="calculators"></div>
+
+<footer>
+<b>www.onlineparkbd.com</b>
+<p>অনলাইন শপিং এর বিশ্বস্ত প্রতিষ্ঠান</p>
+</footer>
+</main>
+
+<script>
+const defaults={
+ battery:65,charger:52,box:20,
+ packing:20,ads:200,damage:30,
+ others:20,monthly:0,days:26,qty:25
+};
+
+const labels={
+ battery:"ব্যাটারি",
+ charger:"চার্জার",
+ box:"প্যাকেট",
+ packing:"প্যাকেজিং",
+ ads:"প্রতি সফল বিক্রিতে এড খরচ",
+ damage:"ড্যামেজিং",
+ others:"অন্যান্য",
+ monthly:"মাসিক মোট খরচ ও কিস্তি",
+ days:"মাসিক কর্মদিবস",
+ qty:"দৈনিক সফল বিক্রির টার্গেট"
+};
+
+let cfg={...defaults};
+try{
+ cfg={...defaults,...JSON.parse(localStorage.getItem("opCosts")||"{}")};
+}catch(e){}
+
+const $=id=>document.getElementById(id);
+const money=n=>"৳ "+Number(n).toLocaleString("en-BD",{maximumFractionDigits:2});
+const val=id=>Math.max(0,Number($(id).value)||0);
+
+$("fields").innerHTML=Object.keys(labels).map(k=>
+ `<label>${labels[k]}</label>
+ <input type="number" inputmode="decimal" min="${k==="days"||k==="qty"?1:0}" id="s_${k}" value="${Number(cfg[k])||0}">`
+).join("");
+
+$("calculators").innerHTML=[0,1].map(i=>`
+<section class="card">
+<h2>${i===0?"📱 শুধু মোবাইল কিনলে":"📦 সম্পূর্ণ সেট কিনলে"}</h2>
+<small>${i===0?"ব্যাটারি, চার্জার ও প্যাকেট আলাদা কিনলে":"ব্যাটারি, চার্জার ও প্যাকেটসহ কিনলে"}</small>
+
+<label>ক্রয়মূল্য (টাকা)</label>
+<input type="number" min="0" inputmode="decimal" id="buy${i}" placeholder="কেনা দাম লিখুন" oninput="calculate()">
+
+<label>বিক্রয়মূল্য (টাকা)</label>
+<input type="number" min="0" inputmode="decimal" id="sell${i}" placeholder="বিক্রির দাম লিখুন" oninput="calculate()">
+
+<label>কত টাকা লাভ রাখতে চান?</label>
+<input type="number" min="0" inputmode="decimal" id="profit${i}" value="200" oninput="calculate()">
+
+<div class="line">অতিরিক্ত খরচ <b id="extra${i}"></b></div>
+<div class="line">সর্বমোট খরচ <b id="total${i}"></b></div>
+
+<div class="result">
+কাঙ্ক্ষিত লাভসহ বিক্রয়মূল্য
+<div class="amount" id="price${i}">—</div>
+</div>
+
+<div class="result">
+<div id="status${i}">লাভ / লোকসান</div>
+<div class="amount" id="net${i}">—</div>
+<small id="monthNet${i}"></small>
+</div>
+
+<button class="reset" onclick="resetCalc(${i})">↻ নতুন হিসাব করুন</button>
+</section>`).join("");
+
+function calculate(){
+ const days=Math.max(1,Number(cfg.days)||26);
+ const qty=Math.max(1,Number(cfg.qty)||25);
+ const target=days*qty;
+ const fixed=cfg.monthly/target;
+ const full=cfg.packing+cfg.ads+cfg.damage+cfg.others+fixed;
+ const single=full+cfg.battery+cfg.charger+cfg.box;
+
+ $("monthlyView").textContent=money(cfg.monthly);
+ $("dailyView").textContent=money(cfg.monthly/days);
+ $("qtyView").textContent=qty+" পিস";
+ $("targetView").textContent=target+" পিস";
+
+ [single,full].forEach((extra,i)=>{
+ const buy=val("buy"+i);
+ const sell=val("sell"+i);
+ const profit=val("profit"+i);
+ const total=buy+extra;
+ const net=sell-total;
+ const hasBuy=$("buy"+i).value!=="";
+ const ready=hasBuy&&$("sell"+i).value!=="";
+
+ $("extra"+i).textContent=money(extra);
+ $("total"+i).textContent=hasBuy?money(total):"—";
+ $("price"+i).textContent=hasBuy?money(Math.ceil(total+profit)):"—";
+ $("net"+i).textContent=ready?money(Math.abs(net)):"—";
+ $("net"+i).className="amount "+(ready?(net>=0?"green":"red"):"");
+ $("status"+i).textContent=ready?(net>=0?"সব খরচ ও কিস্তি বাদে উদ্বৃত্ত":"সব খরচ ও কিস্তি বাদে ঘাটতি"):"লাভ / লোকসান";
+ $("monthNet"+i).textContent=ready?"একই হারে মাসিক সম্ভাব্য "+(net>=0?"উদ্বৃত্ত: ":"ঘাটতি: ")+money(Math.abs(net)*target):"";
+ });
+}
+
+function toggleSettings(){
+ $("settings").hidden=!$("settings").hidden;
+}
+
+function saveSettings(){
+ if(val("s_days")<1||val("s_qty")<1){
+ alert("কর্মদিবস ও বিক্রির টার্গেট অন্তত ১ দিন।");
+ return;
+ }
+ Object.keys(defaults).forEach(k=>cfg[k]=val("s_"+k));
+ try{
+ localStorage.setItem("opCosts",JSON.stringify(cfg));
+ }catch(e){
+ alert("সেটিংস স্থায়ীভাবে সেভ করা যায়নি।");
+ calculate();
+ return;
+ }
+ calculate();
+ $("settings").hidden=true;
+ alert("সেটিংস সেভ হয়েছে।");
+}
+
+function resetCalc(i){
+ $("buy"+i).value="";
+ $("sell"+i).value="";
+ $("profit"+i).value="200";
+ calculate();
+}
+
+function toggleTheme(){
+ document.body.classList.toggle("dark");
+ try{
+ localStorage.setItem("opTheme",document.body.classList.contains("dark")?"dark":"light");
+ }catch(e){}
+}
+
+try{
+ if(localStorage.getItem("opTheme")==="dark")
+ document.body.classList.add("dark");
+}catch(e){}
+
+calculate();
+
+if(cfg.monthly===0){
+ $("settings").hidden=false;
+}
+
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
